@@ -1,10 +1,10 @@
 {
-  "last_run": "2026-12-05T06:13:25.677406+00:00",
+  "last_run": "2026-12-05T17:46:25.826990+00:00",
   "source_health": [
     {
       "name": "arXiv cs.RO",
       "ok": true,
-      "count": 0,
+      "count": 50,
       "error": null
     },
     {
@@ -51,11 +51,11 @@
     }
   ],
   "counts": {
-    "fetched": 216,
-    "after_prefilter": 180,
-    "after_dedup": 155,
-    "llm_calls": 155,
+    "fetched": 266,
+    "after_prefilter": 229,
+    "after_dedup": 196,
+    "llm_calls": 196,
     "feed_count": 0,
-    "all_count": 155
+    "all_count": 196
   }
 }
