@@ -1,10 +1,10 @@
 {
-  "last_run": "2026-12-30T21:04:05.990742+00:00",
+  "last_run": "2026-12-31T05:09:16.727752+00:00",
   "source_health": [
     {
       "name": "arXiv cs.RO",
       "ok": true,
-      "count": 50,
+      "count": 0,
       "error": null
     },
     {
@@ -22,7 +22,7 @@
     {
       "name": "arXiv cs.LG",
       "ok": true,
-      "count": 50,
+      "count": 0,
       "error": null
     },
     {
@@ -51,11 +51,11 @@
     }
   ],
   "counts": {
-    "fetched": 266,
-    "after_prefilter": 230,
-    "after_dedup": 189,
-    "llm_calls": 189,
+    "fetched": 166,
+    "after_prefilter": 130,
+    "after_dedup": 125,
+    "llm_calls": 125,
     "feed_count": 0,
-    "all_count": 189
+    "all_count": 125
   }
 }
