@@ -33,17 +33,19 @@ export default function Health() {
       <div className="mb-6">
         <h2 className="text-xl font-bold text-gray-100 mb-1">流水线健康状态</h2>
         <p className="text-sm text-gray-500">
-          最近运行: {new Date(meta.last_run).toLocaleString('zh-CN')}
+          当前数据生成于 {new Date(meta.last_run).toLocaleString('zh-CN')}
         </p>
       </div>
 
       {/* Counts */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 gap-4 mb-8">
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 mb-8">
         {[
           { label: '抓取总数', value: meta.counts.fetched, color: 'text-blue-400' },
           { label: '预筛后', value: meta.counts.after_prefilter, color: 'text-cyan-400' },
           { label: '去重后', value: meta.counts.after_dedup, color: 'text-teal-400' },
-          { label: 'LLM 调用', value: meta.counts.llm_calls, color: 'text-purple-400' },
+          { label: meta.counts.llm_failed == null ? 'LLM 处理条数（旧版）' : 'LLM 请求次数', value: meta.counts.llm_calls, color: 'text-purple-400' },
+          { label: '缓存命中条数', value: meta.counts.llm_cached ?? '—', color: 'text-sky-400' },
+          { label: '评分失败条数', value: meta.counts.llm_failed ?? '—', color: meta.counts.llm_failed ? 'text-red-400' : 'text-gray-400' },
           { label: '精选条数', value: meta.counts.feed_count, color: 'text-emerald-400' },
           { label: '全部条数', value: meta.counts.all_count, color: 'text-amber-400' },
         ].map(({ label, value, color }) => (

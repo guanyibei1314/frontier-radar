@@ -12,12 +12,13 @@
 
 ```bash
 # 1. 克隆仓库
-git clone https://github.com/zhangshujuan1314/frontier-radar.git
+git clone https://github.com/guanyibei1314/frontier-radar.git
 cd frontier-radar
 
 # 2. 运行流水线
-cd pipeline
 pip install -r requirements.txt
+cd pipeline
+python -m unittest -v
 python main.py
 
 # 3. 启动前端
@@ -259,13 +260,18 @@ frontier-radar/
 
 | 变量 | 说明 |
 |------|------|
-| `DEEPSEEK_API_KEY` | DeepSeek API 密钥 |
+| `DEEPSEEK_API_KEY` | GitHub Actions 发布时必填。本地未配置时可预览默认分数。 |
+| `DEEPSEEK_MODEL` | 可选，默认 `deepseek-flash` |
 
 ### GitHub Secrets
 
 在仓库 Settings → Secrets → Actions 中添加：
 
 - `DEEPSEEK_API_KEY`：你的 DeepSeek API 密钥
+
+发布前若没有候选条目、鉴权失败或所有待评分条目均失败，任务会以失败结束，保留之前的数据。若收到 401 或 403，请检查密钥和模型访问权限，更新仓库 Secret 后手动运行 Ingest Pipeline。
+
+在 `data/meta.json` 中检查 `counts`。其中 `llm_calls` 统计批次请求次数（含重试），`llm_cached` 和 `llm_failed` 分别统计缓存命中和评分失败的条目数。有效评分全部低于阈值时，精选列表允许为空。
 
 ## 📈 性能
 
@@ -284,5 +290,5 @@ MIT License
 
 ## 🔗 链接
 
-- **GitHub**：https://github.com/zhangshujuan1314/frontier-radar
+- **GitHub**：https://github.com/guanyibei1314/frontier-radar
 - **Vercel**：https://web-red-one-81.vercel.app

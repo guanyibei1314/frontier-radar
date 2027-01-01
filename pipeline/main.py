@@ -14,7 +14,7 @@ from pipeline.normalize import normalize
 from pipeline.prefilter import prefilter
 from pipeline.dedup import dedup
 from pipeline.enrich_llm import enrich_batch
-from pipeline.writer import write_outputs
+from pipeline.writer import FEED_SCORE_THRESHOLD, write_outputs
 
 
 def load_sources() -> list:
@@ -87,12 +87,14 @@ def run_pipeline():
 
     # Step 4: LLM Enrichment
     print("\n[4/6] LLM enrichment...")
-    api_key = os.environ.get("DEEPSEEK_API_KEY", "")
+    api_key = os.environ.get("DEEPSEEK_API_KEY", "").strip()
+    if not all_items:
+        raise RuntimeError("No candidates after filtering. Keeping previous data.")
     if api_key:
-        llm_before = len(all_items)
-        all_items = enrich_batch(all_items, api_key)
-        counts["llm_calls"] = llm_before  # approximate
-        print(f"  Enriched: {llm_before} items")
+        all_items = enrich_batch(all_items, api_key, counts=counts)
+        print(f"  LLM requests: {counts['llm_calls']}, cached: {counts['llm_cached']}, failed: {counts['llm_failed']}")
+    elif os.environ.get("GITHUB_ACTIONS") == "true":
+        raise RuntimeError("DEEPSEEK_API_KEY is required for publication. Keeping previous data.")
     else:
         print("  SKIP (no DEEPSEEK_API_KEY)")
         # Set default scores for walking skeleton
@@ -112,7 +114,7 @@ def run_pipeline():
     print(f"  Fetched: {counts['fetched']}")
     print(f"  After prefilter: {counts['after_prefilter']}")
     print(f"  After dedup: {counts['after_dedup']}")
-    print(f"  Feed items (score≥60): check feed.json")
+    print(f"  Feed items (score≥{FEED_SCORE_THRESHOLD}): check feed.json")
     print("=" * 60)
 
 

@@ -30,8 +30,20 @@ jobs:
       - name: Install Python dependencies
         run: pip install -r requirements.txt
 
+      - name: Test enrichment offline
+        run: cd pipeline && python -m unittest -v
+
+      - name: Restore and save LLM cache
+        uses: actions/cache@v6
+        with:
+          path: pipeline/cache
+          key: radar-${{ hashFiles('pipeline/pipeline/enrich_llm.py') }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: |
+            radar-${{ hashFiles('pipeline/pipeline/enrich_llm.py') }}-
+
       - name: Run pipeline
         env:
+          DEEPSEEK_MODEL: ${{ vars.DEEPSEEK_MODEL }}
           DEEPSEEK_API_KEY: ${{ secrets.DEEPSEEK_API_KEY }}
         run: cd pipeline && python main.py
 
@@ -48,9 +60,6 @@ jobs:
           git config user.name "frontier-radar[bot]"
           git config user.email "bot@frontier-radar.local"
           git add data/
-          if [ -d pipeline/cache ]; then
-            git add pipeline/cache/
-          fi
           git diff --staged --quiet || git commit -m "chore: update data [$(date -u +%Y-%m-%dT%H:%M)]"
           git push
 # Trigger workflow detection
