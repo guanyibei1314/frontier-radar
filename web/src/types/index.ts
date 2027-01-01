@@ -56,6 +56,8 @@ export interface MetaData {
     after_prefilter: number
     after_dedup: number
     llm_calls: number
+    llm_cached?: number
+    llm_failed?: number
     feed_count: number
     all_count: number
   }

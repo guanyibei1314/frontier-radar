@@ -32,9 +32,9 @@ SYSTEM_PROMPT = """你是一个技术资讯分析助手。对每条输入，返�
 只返回 JSON 数组，不要任何其他文字。"""
 
 
-def _cache_key(title: str, summary: str) -> str:
-    """Generate cache key from title+summary hash."""
-    content = f"{title}|{summary}"
+def _cache_key(model: str, entry: Dict[str, str]) -> str:
+    """Key the original prompt input, never the generated translation."""
+    content = json.dumps([model, entry], sort_keys=True, ensure_ascii=False)
     return hashlib.sha1(content.encode()).hexdigest()
 
 
@@ -84,83 +84,89 @@ def _parse_llm_json(raw_text: str) -> Optional[List[Dict[str, Any]]]:
     return None
 
 
-def enrich_batch(items: List[Dict[str, Any]], api_key: str, base_url: str = "https://api.deepseek.com") -> List[Dict[str, Any]]:
-    """Enrich items with LLM: score, classify, translate, reason.
-    Uses caching and batching. Returns items with LLM fields filled.
-    """
-    client = OpenAI(api_key=api_key, base_url=base_url)
+def _valid_scores(result: Any) -> bool:
+    return isinstance(result, dict) and all(
+        type(result.get(field)) is int and 0 <= result[field] <= 100
+        for field in ("relevance", "significance", "novelty")
+    )
 
-    # Separate cached vs uncached
-    uncached_indices = []
+
+def enrich_batch(
+    items: List[Dict[str, Any]], api_key: str, base_url: str = "https://api.deepseek.com",
+    counts: Optional[Dict[str, int]] = None,
+) -> List[Dict[str, Any]]:
+    """Score items, recording batch attempts separately from cache hits and failures."""
+    if counts is None:
+        counts = {}
+    counts.update(llm_calls=0, llm_cached=0, llm_failed=0)
+    model = os.environ.get("DEEPSEEK_MODEL", "").strip() or "deepseek-flash"
     uncached_items = []
-
-    for i, item in enumerate(items):
-        key = _cache_key(item["title_raw"], item.get("summary_zh", "") or item.get("title_raw", ""))
+    for item in items:
+        entry = {
+            "title": item["title_raw"],
+            "summary": item.get("summary_zh") or item["title_raw"],
+            "source": item["source"],
+        }
+        key = _cache_key(model, entry)
         cached = _load_cache(key)
-        if cached:
+        if _valid_scores(cached):
             _apply_llm_result(item, cached)
+            counts["llm_cached"] += 1
         else:
-            uncached_indices.append(i)
-            uncached_items.append(item)
+            uncached_items.append((key, entry, item))
 
     if not uncached_items:
         return items
 
+    client = OpenAI(api_key=api_key, base_url=base_url, max_retries=0)
     # Process uncached in batches
     for batch_start in range(0, len(uncached_items), BATCH_SIZE):
         batch = uncached_items[batch_start:batch_start + BATCH_SIZE]
 
-        # Build prompt
-        entries = []
-        for item in batch:
-            entries.append({
-                "title": item["title_raw"],
-                "summary": item.get("title_raw", ""),  # Use title as summary if empty
-                "source": item["source"],
-            })
-
+        entries = [entry for _, entry, _ in batch]
         user_msg = json.dumps(entries, ensure_ascii=False)
 
         # Call LLM with retry
         result = None
         for attempt in range(2):
             try:
+                counts["llm_calls"] += 1
                 response = client.chat.completions.create(
-                    model="deepseek-chat",
+                    model=model,
                     messages=[
                         {"role": "system", "content": SYSTEM_PROMPT},
                         {"role": "user", "content": user_msg},
                     ],
+                    extra_body={"thinking": {"type": "disabled"}},
                     temperature=0.3,
                     max_tokens=2000,
                 )
                 raw_text = response.choices[0].message.content
-                result = _parse_llm_json(raw_text)
-                if result and len(result) == len(batch):
+                parsed = _parse_llm_json(raw_text)
+                # Results are positional. A missing row can shift every subsequent score.
+                if parsed and len(parsed) == len(batch) and any(_valid_scores(row) for row in parsed):
+                    result = parsed
                     break
-                elif result:
-                    print(f"  [LLM] batch size mismatch: expected {len(batch)}, got {len(result)}")
-                    # Pad or truncate
-                    while len(result) < len(batch):
-                        result.append({})
-                    result = result[:len(batch)]
-                    break
+                print(f"  [LLM] attempt {attempt+1}: invalid or misaligned scores")
             except Exception as e:
-                print(f"  [LLM] attempt {attempt+1} failed: {e}")
+                status = getattr(e, "status_code", None)
+                if status in (401, 403):
+                    raise RuntimeError(f"LLM authentication failed (HTTP {status}). Check DEEPSEEK_API_KEY.") from None
+                print(f"  [LLM] attempt {attempt+1} failed: {type(e).__name__} (HTTP {status})")
                 if attempt == 0:
                     import time
                     time.sleep(2)
 
-        # Apply results and cache
-        for i, item in enumerate(batch):
-            if result and i < len(result) and result[i]:
+        for i, (key, _, item) in enumerate(batch):
+            if result and _valid_scores(result[i]):
                 _apply_llm_result(item, result[i])
-                key = _cache_key(item["title_raw"], item.get("summary_zh", "") or item.get("title_raw", ""))
                 _save_cache(key, result[i])
             else:
-                # Degraded: mark as unscored
+                counts["llm_failed"] += 1
                 item["reason"] = "（LLM 评分失败，已降级入 all.json）"
 
+    if counts["llm_failed"] == len(uncached_items):
+        raise RuntimeError("All uncached items failed LLM scoring. Keeping previous data.")
     return items
 
 

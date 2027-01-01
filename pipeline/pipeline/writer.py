@@ -52,6 +52,8 @@ def write_outputs(
             "after_prefilter": counts.get("after_prefilter", 0),
             "after_dedup": counts.get("after_dedup", 0),
             "llm_calls": counts.get("llm_calls", 0),
+            "llm_cached": counts.get("llm_cached", 0),
+            "llm_failed": counts.get("llm_failed", 0),
             "feed_count": len(feed_items),
             "all_count": len(all_items),
         },
